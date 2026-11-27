@@ -25,9 +25,9 @@ public sealed class EditorForm : Form
     private readonly CheckBox _restoreClipboardCheck = new();
     private readonly CheckBox _excelQuotingCheck = new();
     private readonly Label _configPathLabel = new();
-    private readonly Button _openFolderButton = new();
-    private readonly Button _saveButton = new();
-    private readonly Button _cancelButton = new();
+    private readonly Button _openFolderButton = UiTheme.CreateButton("Open config folder", UiTheme.ButtonKind.Secondary);
+    private readonly Button _saveButton = UiTheme.CreateButton("Save", UiTheme.ButtonKind.Primary);
+    private readonly Button _cancelButton = UiTheme.CreateButton("Cancel", UiTheme.ButtonKind.Text);
 
     /// <summary>Raised after a successful save, so the caller can refresh anything showing the config.</summary>
     public event Action? ConfigSaved;
@@ -49,11 +49,13 @@ public sealed class EditorForm : Form
         _pendingHotkey = CloneHotkey(config.Hotkey);
 
         Text = "QuickFeedback — Edit templates";
-        Font = new Font("Trebuchet MS", 9F);
-        Width = 640;
-        Height = 620;
+        AutoScaleMode = AutoScaleMode.None;
+        Font = UiTheme.Font(9F);
+        BackColor = UiTheme.PageBackground;
+        Width = 680;
+        Height = 700;
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(560, 480);
+        MinimumSize = new Size(600, 560);
 
         BuildTabs();
         BuildFooter();
@@ -84,32 +86,32 @@ public sealed class EditorForm : Form
     {
         _tabs.Dock = DockStyle.Top;
         _tabs.Height = 420;
+        _tabs.Font = UiTheme.Font(9F);
+        _tabs.Padding = new Point(14, 6);
 
         for (int i = 0; i < 10; i++)
         {
             Template template = _config.Templates[i];
-            var page = new TabPage($"Slot {template.DigitLabel}");
+            var page = new TabPage($"Slot {template.DigitLabel}") { BackColor = UiTheme.PageBackground };
 
-            var titleLabel = new Label { Text = "Title", Top = 10, Left = 10, AutoSize = true };
-            var titleBox = new TextBox { Top = 28, Left = 10, Width = 560, MaxLength = 40, Text = template.Title };
+            var titleLabel = new Label { Text = "Title", Top = 14, Left = 14, AutoSize = true, ForeColor = UiTheme.TextSecondary, Font = UiTheme.Font(8.5F) };
+            var titleFrame = new FieldFrame { Top = 32, Left = 14, Width = 600, Height = 30 };
+            var titleBox = titleFrame.Attach(new TextBox { MaxLength = 40, Text = template.Title });
 
-            var textLabel = new Label { Text = "Text", Top = 58, Left = 10, AutoSize = true };
-            var textBox = new TextBox
+            var textLabel = new Label { Text = "Text", Top = 72, Left = 14, AutoSize = true, ForeColor = UiTheme.TextSecondary, Font = UiTheme.Font(8.5F) };
+            var textFrame = new FieldFrame { Top = 90, Left = 14, Width = 600, Height = 280 };
+            var textBox = textFrame.Attach(new TextBox
             {
-                Top = 76,
-                Left = 10,
-                Width = 560,
-                Height = 280,
                 Multiline = true,
                 WordWrap = true,
                 ScrollBars = ScrollBars.Vertical,
                 Text = template.Text,
-            };
+            });
 
             page.Controls.Add(titleLabel);
-            page.Controls.Add(titleBox);
+            page.Controls.Add(titleFrame);
             page.Controls.Add(textLabel);
-            page.Controls.Add(textBox);
+            page.Controls.Add(textFrame);
 
             _titleBoxes[i] = titleBox;
             _textBoxes[i] = textBox;
@@ -121,63 +123,135 @@ public sealed class EditorForm : Form
 
     private void BuildFooter()
     {
-        var footer = new Panel { Dock = DockStyle.Fill, Padding = new Padding(10) };
+        // Anchor is used here instead of Dock=Fill deliberately: with Dock=Fill, every row of this
+        // panel except the last failed to paint (confirmed via logged Bounds/Visible — the layout
+        // was correct, nothing painted). Reproduced with plain unstyled controls, independent of
+        // row index or add order; only reliably fixed by sizing this panel via Anchor + manual
+        // Location/Size instead of Dock, so don't change this back to Dock=Fill without re-testing.
+        var footer = new TableLayoutPanel
+        {
+            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
+            ColumnCount = 1,
+            RowCount = 6,
+            Padding = new Padding(16, 14, 16, 14),
+            BackColor = UiTheme.PageBackground,
+        };
 
-        var hotkeyLabel = new Label { Text = "Hotkey (click the box, then press the combination):", Top = 0, Left = 0, AutoSize = true };
-        _hotkeyBox.Top = 20;
-        _hotkeyBox.Left = 0;
-        _hotkeyBox.Width = 220;
+        void Reposition()
+        {
+            footer.Location = new Point(0, _tabs.Bottom);
+            footer.Size = new Size(ClientSize.Width, Math.Max(ClientSize.Height - _tabs.Bottom, 0));
+        }
+        Reposition();
+        Resize += (_, _) => Reposition();
+        Load += (_, _) => Reposition();
+
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 70));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+        var hotkeyRow = BuildHotkeyRow();
+        hotkeyRow.Dock = DockStyle.Fill;
+        footer.Controls.Add(hotkeyRow, 0, 0);
+
+        var check1 = BuildCheckRow(_restoreClipboardCheck, "Restore clipboard after paste", _config.Settings.RestoreClipboard);
+        check1.Dock = DockStyle.Fill;
+        footer.Controls.Add(check1, 0, 1);
+
+        var check2 = BuildCheckRow(_excelQuotingCheck, "Quote multi-line text for a single Excel cell", _config.Settings.ExcelMultilineQuoting);
+        check2.Dock = DockStyle.Fill;
+        footer.Controls.Add(check2, 0, 2);
+
+        var pathLabel = BuildConfigPathRow();
+        pathLabel.Dock = DockStyle.Fill;
+        footer.Controls.Add(pathLabel, 0, 3);
+
+        var buttonRow = BuildButtonRow();
+        buttonRow.Dock = DockStyle.Fill;
+        footer.Controls.Add(buttonRow, 0, 5);
+
+        Controls.Add(footer);
+    }
+
+    private Control BuildHotkeyRow()
+    {
+        var panel = new TableLayoutPanel { AutoSize = true, ColumnCount = 2, Margin = new Padding(0, 0, 0, 14) };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
+        var label = new Label
+        {
+            Text = "Hotkey — click the box, then press the combination:",
+            AutoSize = true,
+            ForeColor = UiTheme.TextSecondary,
+            Font = UiTheme.Font(8.5F),
+            Margin = new Padding(0, 0, 0, 6),
+        };
+
+        var frame = new FieldFrame { Width = 200, Height = 32, Margin = new Padding(0) };
         _hotkeyBox.ReadOnly = true;
+        _hotkeyBox.TextAlign = HorizontalAlignment.Center;
         _hotkeyBox.Text = HotkeyWindow.Describe(_pendingHotkey);
         _hotkeyBox.KeyDown += HotkeyBox_KeyDown;
+        frame.Attach(_hotkeyBox);
 
-        _restoreClipboardCheck.Text = "Restore clipboard after paste";
-        _restoreClipboardCheck.Top = 56;
-        _restoreClipboardCheck.Left = 0;
-        _restoreClipboardCheck.AutoSize = true;
-        _restoreClipboardCheck.Checked = _config.Settings.RestoreClipboard;
+        panel.Controls.Add(label, 0, 0);
+        panel.SetColumnSpan(label, 1);
+        panel.Controls.Add(frame, 0, 1);
 
-        _excelQuotingCheck.Text = "Quote multi-line text for a single Excel cell";
-        _excelQuotingCheck.Top = 80;
-        _excelQuotingCheck.Left = 0;
-        _excelQuotingCheck.AutoSize = true;
-        _excelQuotingCheck.Checked = _config.Settings.ExcelMultilineQuoting;
+        return panel;
+    }
 
-        _configPathLabel.Top = 110;
-        _configPathLabel.Left = 0;
-        _configPathLabel.Width = 600;
+    private static Control BuildCheckRow(CheckBox checkBox, string text, bool initialValue)
+    {
+        checkBox.Text = text;
+        checkBox.AutoSize = true;
+        checkBox.Checked = initialValue;
+        checkBox.ForeColor = UiTheme.TextPrimary;
+        checkBox.Margin = new Padding(0, 0, 0, 8);
+        return checkBox;
+    }
+
+    private Control BuildConfigPathRow()
+    {
         _configPathLabel.AutoEllipsis = true;
-        _configPathLabel.ForeColor = Color.Gray;
+        _configPathLabel.AutoSize = true;
+        _configPathLabel.MaximumSize = new Size(620, 0);
+        _configPathLabel.ForeColor = UiTheme.TextSecondary;
+        _configPathLabel.Font = UiTheme.Font(8F);
         _configPathLabel.Text = $"Config file: {_configService.ConfigPath}";
+        _configPathLabel.Margin = new Padding(0, 4, 0, 0);
+        return _configPathLabel;
+    }
 
-        _openFolderButton.Text = "Open config folder";
-        _openFolderButton.Top = 134;
-        _openFolderButton.Left = 0;
+    private Control BuildButtonRow()
+    {
+        var row = new TableLayoutPanel { AutoSize = true, ColumnCount = 4, Margin = new Padding(0, 10, 0, 0) };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
         _openFolderButton.Width = 160;
         _openFolderButton.Click += (_, _) => OpenConfigFolder();
 
-        _cancelButton.Text = "Cancel";
-        _cancelButton.Top = 134;
-        _cancelButton.Left = 480;
         _cancelButton.Width = 90;
+        _cancelButton.Margin = new Padding(0, 0, 8, 0);
         _cancelButton.Click += (_, _) => Close();
 
-        _saveButton.Text = "Save";
-        _saveButton.Top = 134;
-        _saveButton.Left = 380;
-        _saveButton.Width = 90;
+        _saveButton.Width = 100;
         _saveButton.Click += (_, _) => SaveAndClose();
 
-        footer.Controls.Add(hotkeyLabel);
-        footer.Controls.Add(_hotkeyBox);
-        footer.Controls.Add(_restoreClipboardCheck);
-        footer.Controls.Add(_excelQuotingCheck);
-        footer.Controls.Add(_configPathLabel);
-        footer.Controls.Add(_openFolderButton);
-        footer.Controls.Add(_cancelButton);
-        footer.Controls.Add(_saveButton);
+        row.Controls.Add(_openFolderButton, 0, 0);
+        row.Controls.Add(new Panel { Width = 1 }, 1, 0);
+        row.Controls.Add(_cancelButton, 2, 0);
+        row.Controls.Add(_saveButton, 3, 0);
 
-        Controls.Add(footer);
+        return row;
     }
 
     /// <summary>Captures a key combination typed into the hotkey box and validates it per DESIGN.md section 7.3.</summary>

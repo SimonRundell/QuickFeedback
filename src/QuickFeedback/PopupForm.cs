@@ -25,9 +25,9 @@ public sealed class PopupForm : Form
     private readonly Label _footerLabel = new();
     private readonly Panel _tweakPanel = new();
     private readonly TextBox _tweakBox = new();
-    private readonly Button _tweakPasteButton = new();
-    private readonly Button _tweakSaveButton = new();
-    private readonly Button _tweakBackButton = new();
+    private readonly Button _tweakPasteButton = UiTheme.CreateButton("Paste", UiTheme.ButtonKind.Primary);
+    private readonly Button _tweakSaveButton = UiTheme.CreateButton("Save to slot", UiTheme.ButtonKind.Secondary);
+    private readonly Button _tweakBackButton = UiTheme.CreateButton("Back", UiTheme.ButtonKind.Text);
     private readonly Label _tweakSlotLabel = new();
 
     private readonly List<RowControls> _rows = new();
@@ -61,9 +61,10 @@ public sealed class PopupForm : Form
         StartPosition = FormStartPosition.Manual;
         TopMost = true;
         KeyPreview = true;
-        BackColor = Color.White;
-        Font = new Font("Trebuchet MS", 9F);
+        BackColor = UiTheme.Border; // shows as a thin 1px frame around the whole popup
+        Font = UiTheme.Font(9F);
         Width = PopupWidth;
+        Padding = new Padding(1);
 
         BuildListPanel();
         BuildTweakPanel();
@@ -74,28 +75,33 @@ public sealed class PopupForm : Form
         Deactivate += OnDeactivate;
     }
 
+    private const int RowGap = 3;
+    private const int RowMargin = 8;
+
     private void BuildListPanel()
     {
         _listPanel.Dock = DockStyle.Top;
         _listPanel.AutoSize = false;
         _listPanel.Width = PopupWidth;
-        _listPanel.Padding = new Padding(4);
+        _listPanel.BackColor = UiTheme.PageBackground;
+        _listPanel.Padding = new Padding(RowMargin, RowMargin, RowMargin, 4);
 
         for (int i = 0; i < 10; i++)
         {
             RowControls row = BuildRow(i);
-            row.Row.Top = i * RowHeight;
+            row.Row.Top = i * (RowHeight + RowGap);
             _listPanel.Controls.Add(row.Row);
             _rows.Add(row);
         }
 
-        _listPanel.Height = 10 * RowHeight + FooterHeight;
+        int listHeight = 10 * (RowHeight + RowGap) - RowGap + RowMargin + FooterHeight;
+        _listPanel.Height = listHeight;
 
-        _footerLabel.Text = "1-0 paste   Ctrl+1-0 tweak first   F2 edit templates   Esc cancel";
-        _footerLabel.ForeColor = Color.Gray;
-        _footerLabel.Font = new Font("Trebuchet MS", 8F);
-        _footerLabel.Top = 10 * RowHeight;
-        _footerLabel.Left = 8;
+        _footerLabel.Text = "1-0 paste   ·   Ctrl+1-0 tweak first   ·   F2 edit templates   ·   Esc cancel";
+        _footerLabel.ForeColor = UiTheme.TextSecondary;
+        _footerLabel.Font = UiTheme.Font(8F);
+        _footerLabel.Top = 10 * (RowHeight + RowGap) - RowGap + 6;
+        _footerLabel.Left = RowMargin;
         _footerLabel.AutoSize = true;
         _listPanel.Controls.Add(_footerLabel);
     }
@@ -104,42 +110,47 @@ public sealed class PopupForm : Form
     {
         var row = new Panel
         {
-            Width = PopupWidth - 8,
+            Width = PopupWidth - RowMargin * 2,
             Height = RowHeight,
-            Left = 0,
+            Left = RowMargin,
             Tag = index,
             Cursor = Cursors.Hand,
+            BackColor = UiTheme.CardBackground,
         };
+        UiTheme.ApplyRoundedRegion(row, 8);
 
         var badge = new Label
         {
-            Width = 32,
-            Height = 32,
-            Top = 7,
-            Left = 6,
+            Width = 28,
+            Height = 28,
+            Top = (RowHeight - 28) / 2,
+            Left = 10,
             TextAlign = ContentAlignment.MiddleCenter,
-            Font = new Font("Trebuchet MS", 11F, FontStyle.Bold),
-            BackColor = Color.FromArgb(0, 112, 192),
+            Font = UiTheme.Font(10.5F, FontStyle.Bold),
+            BackColor = UiTheme.Accent,
             ForeColor = Color.White,
         };
+        UiTheme.ApplyRoundedRegion(badge, 14);
 
         var title = new Label
         {
-            Top = 5,
-            Left = 46,
-            Width = PopupWidth - 46 - 40,
+            Top = 6,
+            Left = 48,
+            Width = PopupWidth - RowMargin * 2 - 48 - 40,
             Height = 18,
-            Font = new Font("Trebuchet MS", 9.5F, FontStyle.Bold),
+            Font = UiTheme.Font(9.5F, FontStyle.Bold),
+            ForeColor = UiTheme.TextPrimary,
             AutoEllipsis = true,
         };
 
         var preview = new Label
         {
-            Top = 23,
-            Left = 46,
-            Width = PopupWidth - 46 - 40,
+            Top = 24,
+            Left = 48,
+            Width = PopupWidth - RowMargin * 2 - 48 - 40,
             Height = 18,
-            ForeColor = Color.Gray,
+            Font = UiTheme.Font(9F),
+            ForeColor = UiTheme.TextSecondary,
             AutoEllipsis = true,
         };
 
@@ -147,12 +158,17 @@ public sealed class PopupForm : Form
         {
             Width = 28,
             Height = 28,
-            Top = 9,
-            Left = PopupWidth - 44,
-            Text = "✏", // pencil glyph
+            Top = (RowHeight - 28) / 2,
+            Left = row.Width - 38,
+            Text = "✏",
             FlatStyle = FlatStyle.Flat,
+            Cursor = Cursors.Hand,
+            ForeColor = UiTheme.TextSecondary,
             Tag = index,
         };
+        pencil.FlatAppearance.BorderSize = 0;
+        pencil.FlatAppearance.MouseOverBackColor = UiTheme.RowHover;
+        UiTheme.ApplyRoundedRegion(pencil, 14);
         var toolTip = new ToolTip();
         toolTip.SetToolTip(pencil, $"Edit before pasting (Ctrl+{DigitForIndex(index)})");
 
@@ -170,10 +186,23 @@ public sealed class PopupForm : Form
         preview.Click += rowClick;
         pencil.Click += (_, _) => EnterTweakMode(index);
 
+        EventHandler onEnter = (_, _) => row.BackColor = UiTheme.RowHover;
+        EventHandler onLeave = (_, _) => row.BackColor = UiTheme.CardBackground;
+        row.MouseEnter += onEnter;
+        row.MouseLeave += onLeave;
+        badge.MouseEnter += onEnter;
+        badge.MouseLeave += onLeave;
+        title.MouseEnter += onEnter;
+        title.MouseLeave += onLeave;
+        preview.MouseEnter += onEnter;
+        preview.MouseLeave += onLeave;
+
         return rowControls;
     }
 
     private static string DigitForIndex(int index) => index == 9 ? "0" : (index + 1).ToString();
+
+    private readonly FieldFrame _tweakFrame = new();
 
     private void BuildTweakPanel()
     {
@@ -181,46 +210,49 @@ public sealed class PopupForm : Form
         _tweakPanel.Visible = false;
         _tweakPanel.Width = PopupWidth;
         _tweakPanel.Height = 10 * RowHeight + FooterHeight;
-        _tweakPanel.Padding = new Padding(8);
+        _tweakPanel.BackColor = UiTheme.PageBackground;
+        _tweakPanel.Padding = new Padding(RowMargin);
 
         _tweakSlotLabel.AutoSize = true;
         _tweakSlotLabel.Top = 4;
-        _tweakSlotLabel.Left = 4;
-        _tweakSlotLabel.Font = new Font("Trebuchet MS", 9F, FontStyle.Bold);
+        _tweakSlotLabel.Left = RowMargin;
+        _tweakSlotLabel.Font = UiTheme.Font(9F, FontStyle.Bold);
+        _tweakSlotLabel.ForeColor = UiTheme.TextPrimary;
 
         _tweakBox.Multiline = true;
         _tweakBox.WordWrap = true;
         _tweakBox.ScrollBars = ScrollBars.Vertical;
-        _tweakBox.Font = new Font("Trebuchet MS", 10F);
-        _tweakBox.Top = 26;
-        _tweakBox.Left = 4;
-        _tweakBox.Width = PopupWidth - 24;
-        _tweakBox.Height = 10 * RowHeight - 40;
+        _tweakFrame.Attach(_tweakBox);
+        _tweakFrame.Top = 26;
+        _tweakFrame.Left = RowMargin;
+        _tweakFrame.Width = PopupWidth - RowMargin * 2 - 2;
+        _tweakFrame.Height = 10 * RowHeight - 44;
         _tweakBox.KeyDown += TweakBox_KeyDown;
 
-        _tweakPasteButton.Text = "Paste (Ctrl+Enter)";
-        _tweakSaveButton.Text = "Save to slot (Ctrl+S)";
-        _tweakBackButton.Text = "Back (Esc)";
+        var tip = new ToolTip();
+        tip.SetToolTip(_tweakBackButton, "Esc");
+        tip.SetToolTip(_tweakSaveButton, "Ctrl+S — updates the saved template");
+        tip.SetToolTip(_tweakPasteButton, "Ctrl+Enter");
 
-        int buttonsTop = _tweakBox.Top + _tweakBox.Height + 6;
+        int buttonsTop = _tweakFrame.Top + _tweakFrame.Height + 10;
         _tweakBackButton.Top = buttonsTop;
-        _tweakBackButton.Left = 4;
-        _tweakBackButton.Width = 110;
+        _tweakBackButton.Left = RowMargin;
+        _tweakBackButton.Width = 80;
 
         _tweakSaveButton.Top = buttonsTop;
-        _tweakSaveButton.Left = 118;
-        _tweakSaveButton.Width = 160;
+        _tweakSaveButton.Width = 140;
+        _tweakSaveButton.Left = PopupWidth - RowMargin * 2 - _tweakSaveButton.Width - 130 - 10;
 
         _tweakPasteButton.Top = buttonsTop;
-        _tweakPasteButton.Left = 282;
-        _tweakPasteButton.Width = 150;
+        _tweakPasteButton.Width = 130;
+        _tweakPasteButton.Left = PopupWidth - RowMargin * 2 - _tweakPasteButton.Width + RowMargin;
 
         _tweakBackButton.Click += (_, _) => ExitTweakMode();
         _tweakSaveButton.Click += (_, _) => SaveTweak();
         _tweakPasteButton.Click += (_, _) => PasteTweak();
 
         _tweakPanel.Controls.Add(_tweakSlotLabel);
-        _tweakPanel.Controls.Add(_tweakBox);
+        _tweakPanel.Controls.Add(_tweakFrame);
         _tweakPanel.Controls.Add(_tweakBackButton);
         _tweakPanel.Controls.Add(_tweakSaveButton);
         _tweakPanel.Controls.Add(_tweakPasteButton);
@@ -306,14 +338,14 @@ public sealed class PopupForm : Form
             if (template.IsEmpty)
             {
                 row.Title.Text = "(empty)";
-                row.Title.ForeColor = Color.Gray;
+                row.Title.ForeColor = UiTheme.TextSecondary;
                 row.Preview.Text = string.Empty;
                 row.Pencil.Enabled = false;
             }
             else
             {
                 row.Title.Text = template.Title;
-                row.Title.ForeColor = Color.Black;
+                row.Title.ForeColor = UiTheme.TextPrimary;
                 row.Preview.Text = SingleLinePreview(template.Text);
                 row.Pencil.Enabled = true;
             }
