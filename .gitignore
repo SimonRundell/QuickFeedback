@@ -1,0 +1,11 @@
+# Per-user config files (contain the user's own template text)
+*.local.json
+
+# Build output
+bin/
+obj/
+publish/
+
+# IDE
+.vs/
+*.user

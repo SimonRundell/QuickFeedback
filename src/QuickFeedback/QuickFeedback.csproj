@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Resources\app.ico</ApplicationIcon>
+    <AssemblyName>QuickFeedback</AssemblyName>
+    <RootNamespace>QuickFeedback</RootNamespace>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>CS1591</NoWarn>
+    <GenerateApplicationConfigurationFile>false</GenerateApplicationConfigurationFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- WinForms is not trim-safe; do not enable PublishTrimmed (see DESIGN.md section 9). -->
+  </PropertyGroup>
+
+  <!-- Only one QuickFeedback.exe should sit in the publish folder (DESIGN.md section 9); the doc
+       XML is only useful at the solution level, so skip it for a publish/release build. -->
+  <PropertyGroup Condition="'$(Configuration)'=='Release'">
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>
